@@ -22,4 +22,10 @@ public final class NativeBridge {
     }
 
     public static native String probe();
+
+    public static native int renderDistance();
+
+    public static native void setRenderDistance(int distance);
+
+    public static native long beginFrame();
 }
