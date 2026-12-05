@@ -22,8 +22,8 @@ public final class NativeBridge {
     public static native String drawColoredMesh(float[] vertices);
     /** Updates native GLES bindings for Minecraft's block atlas and lightmap. */
     public static native void setTextureIds(int atlasTexture, int lightmapTexture);
-    /** Draws the combined visible vanilla chunk mesh from the render thread. */
-    public static native void drawChunkMesh(float[] vertices);
+    /** Draws visible vanilla chunk geometry; transparent selects alpha blending. */
+    public static native void drawChunkMesh(float[] vertices, boolean transparent);
     public static native int renderDistance();
     public static native void setRenderDistance(int distance);
     public static native int entityDistancePercent();
