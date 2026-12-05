@@ -25,6 +25,7 @@ public final class NativeBridge {
 
     /** Call only while Minecraft/Pojav has a current GLES context. */
     public static native String glesInfo();
+    public static native String drawDiagnosticTriangle();
 
     public static native int renderDistance();
     public static native void setRenderDistance(int distance);
