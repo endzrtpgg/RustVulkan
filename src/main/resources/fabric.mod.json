@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "rustvulkan",
+  "version": "${version}",
+  "name": "RustVulkan",
+  "description": "An experimental Rust-powered Vulkan rendering project for Android Minecraft Java.",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.endzrtpgg.rustvulkan.RustVulkanClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21"
+  }
+}
