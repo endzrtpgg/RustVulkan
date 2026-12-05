@@ -43,6 +43,18 @@ pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_glesInfo(
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_drawDiagnosticTriangle(
+    env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    let status = match gles::draw_diagnostic_triangle() {
+        Ok(()) => "Rust GLES renderer: Dreieck gezeichnet".to_string(),
+        Err(error) => format!("Rust GLES renderer: {error}"),
+    };
+    to_java_string(env, status)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_probe(
     env: JNIEnv,
     _class: JClass,
