@@ -16,15 +16,10 @@ public final class RustVulkanSettingsScreen extends Screen {
 
     @Override
     protected void init() {
-        int buttonWidth = 120;
         this.addRenderableWidget(Button.builder(Component.literal("Zurück"), button ->
                 Minecraft.getInstance().setScreen(this.parent))
-            .bounds(this.width / 2 - buttonWidth / 2, this.height -  thirty(), buttonWidth, 20)
+            .bounds(this.width / 2 - 60, this.height - 30, 120, 20)
             .build());
-    }
-
-    private int thirty() {
-        return 30;
     }
 
     @Override
