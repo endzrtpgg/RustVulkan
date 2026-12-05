@@ -12,6 +12,9 @@ import org.joml.Vector4f;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -79,7 +82,16 @@ public final class ChunkMeshBridge {
 
         FloatBuilder frame = new FloatBuilder(65_536);
         Vector4f clip = new Vector4f();
-        for (SectionMesh section : SECTIONS.values()) {
+        List<SectionMesh> orderedSections = new ArrayList<>(SECTIONS.values());
+        if (group == ChunkSectionLayerGroup.TRANSLUCENT) {
+            orderedSections.sort(Comparator.comparingDouble((SectionMesh section) -> {
+                double dx = section.x + 8.0 - view.cameraX;
+                double dy = section.y + 8.0 - view.cameraY;
+                double dz = section.z + 8.0 - view.cameraZ;
+                return -(dx * dx + dy * dy + dz * dz);
+            }));
+        }
+        for (SectionMesh section : orderedSections) {
             double dx = section.x + 8.0 - view.cameraX;
             double dy = section.y + 8.0 - view.cameraY;
             double dz = section.z + 8.0 - view.cameraZ;
