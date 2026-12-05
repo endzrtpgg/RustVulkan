@@ -22,6 +22,4 @@ public final class NativeBridge {
     }
 
     public static native String probe();
-
-    public static native String vulkanProbe();
 }
