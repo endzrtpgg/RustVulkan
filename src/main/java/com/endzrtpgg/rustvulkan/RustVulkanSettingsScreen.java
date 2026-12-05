@@ -74,8 +74,12 @@ public final class RustVulkanSettingsScreen extends Screen {
 
     private void checkNativeCore() {
         try {
-            if (NativeBridge.isAvailable()) nativeStatus = NativeBridge.probe();
-            else nativeStatus = "Native Rust-Bibliothek nicht geladen";
+            if (NativeBridge.isAvailable()) {
+                nativeStatus = NativeBridge.probe() + " | "
+                    + RustVulkanConfig.verifyNativeSettings();
+            } else {
+                nativeStatus = "Native Rust-Bibliothek nicht geladen";
+            }
         } catch (LinkageError | RuntimeException error) {
             nativeStatus = "Native Prüfung fehlgeschlagen: " + error.getClass().getSimpleName();
         }
