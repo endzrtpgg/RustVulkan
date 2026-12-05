@@ -32,4 +32,13 @@ public abstract class GameRendererMixin {
         }
     }
 
+    @org.spongepowered.asm.mixin.injection.Inject(method = "render", at = @org.spongepowered.asm.mixin.injection.At("TAIL"), require = 0)
+    private void rustvulkan$drawRustTriangle(CallbackInfo ci) {
+        try {
+            if (NativeBridge.isAvailable()) NativeBridge.drawDiagnosticTriangle();
+        } catch (LinkageError | RuntimeException ignored) {
+            // Rendering diagnostics must never crash Minecraft.
+        }
+    }
+
 }
