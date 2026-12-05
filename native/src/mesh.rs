@@ -1,5 +1,5 @@
 //! Rust-owned GLES2 colored mesh pipeline.
-//! Vertex layout: position.xyz + color.rgba (7 f32 values per vertex).
+//! Vertex layout: position.xyz + color.rgba + atlas.uv (9 f32 values per vertex).
 use std::ffi::{c_void, CStr, CString};
 use std::os::raw::{c_char, c_int, c_uchar};
 use std::ptr;
@@ -35,7 +35,7 @@ unsafe extern "C" {
     fn glGetShaderInfoLog(s:u32,m:c_int,l:*mut c_int,o:*mut c_char); fn glDeleteShader(s:u32);
     fn glCreateProgram()->u32; fn glAttachShader(p:u32,s:u32); fn glLinkProgram(p:u32);
     fn glGetProgramiv(p:u32,n:u32,v:*mut c_int); fn glGetProgramInfoLog(p:u32,m:c_int,l:*mut c_int,o:*mut c_char);
-    fn glDeleteProgram(p:u32); fn glUseProgram(p:u32); fn glGetAttribLocation(p:u32,n:*const c_char)->c_int;
+    fn glDeleteProgram(p:u32); fn glUseProgram(p:u32); fn glGetAttribLocation(p:u32,n:*const c_char)->c_int; fn glGetUniformLocation(p:u32,n:*const c_char)->c_int; fn glUniform1i(location:c_int,value:c_int);
     fn glGenBuffers(n:c_int,b:*mut u32); fn glBindBuffer(t:u32,b:u32);
     fn glBufferData(t:u32,size:isize,data:*const c_void,usage:u32);
     fn glGetIntegerv(n:u32,v:*mut c_int); fn glGetVertexAttribiv(i:u32,n:u32,v:*mut c_int);
@@ -47,7 +47,7 @@ unsafe extern "C" {
     fn glDepthFunc(func:u32); fn glDepthMask(flag:u8); fn glGetBooleanv(pname:u32,data:*mut u8);
 }
 
-struct Pipeline { program:u32, buffer:u32, position:u32, color:u32 }
+struct Pipeline { program:u32, buffer:u32, position:u32, color:u32, uv:u32, sampler:c_int }
 static PIPELINE: Mutex<Option<Pipeline>> = Mutex::new(None);
 
 unsafe fn shader(kind:u32, source:&CString)->Result<u32,String>{
@@ -60,8 +60,8 @@ unsafe fn shader(kind:u32, source:&CString)->Result<u32,String>{
     Ok(s)
 }
 unsafe fn create()->Result<Pipeline,String>{
-    let vs_src=CString::new("attribute vec3 aPos; attribute vec4 aColor; varying vec4 vColor; void main(){gl_Position=vec4(aPos,1.0); vColor=aColor;}").unwrap();
-    let fs_src=CString::new("precision mediump float; varying vec4 vColor; void main(){gl_FragColor=vColor;}").unwrap();
+    let vs_src=CString::new("attribute vec3 aPos; attribute vec4 aColor; attribute vec2 aUV; varying vec4 vColor; varying vec2 vUV; void main(){gl_Position=vec4(aPos,1.0); vColor=aColor; vUV=aUV;}").unwrap();
+    let fs_src=CString::new("precision mediump float; varying vec4 vColor; varying vec2 vUV; uniform sampler2D uAtlas; void main(){gl_FragColor=texture2D(uAtlas,vUV)*vColor;}").unwrap();
     let vs=shader(VERTEX_SHADER,&vs_src)?; let fs=match shader(FRAGMENT_SHADER,&fs_src){Ok(s)=>s,Err(e)=>{glDeleteShader(vs);return Err(e)}};
     let p=glCreateProgram(); if p==0{glDeleteShader(vs);glDeleteShader(fs);return Err("glCreateProgram fehlgeschlagen".into())}
     glAttachShader(p,vs);glAttachShader(p,fs);glLinkProgram(p);glDeleteShader(vs);glDeleteShader(fs);
@@ -69,11 +69,11 @@ unsafe fn create()->Result<Pipeline,String>{
     if ok==0 {let mut n=0;glGetProgramiv(p,INFO_LOG_LENGTH,&mut n);let mut b=vec![0u8;n.max(1) as usize];
         glGetProgramInfoLog(p,n,ptr::null_mut(),b.as_mut_ptr().cast());glDeleteProgram(p);
         return Err(String::from_utf8_lossy(&b).trim_matches(char::from(0)).to_string());}
-    let pos=CString::new("aPos").unwrap();let col=CString::new("aColor").unwrap();
-    let pi=glGetAttribLocation(p,pos.as_ptr());let ci=glGetAttribLocation(p,col.as_ptr());
-    if pi<0||ci<0{glDeleteProgram(p);return Err("Shader-Attribute fehlen".into())}
+    let pos=CString::new("aPos").unwrap();let col=CString::new("aColor").unwrap();let tex=CString::new("aUV").unwrap();let sampler_name=CString::new("uAtlas").unwrap();
+    let pi=glGetAttribLocation(p,pos.as_ptr());let ci=glGetAttribLocation(p,col.as_ptr());let ui=glGetAttribLocation(p,tex.as_ptr());let si=glGetUniformLocation(p,sampler_name.as_ptr());
+    if pi<0||ci<0||ui<0||si<0{glDeleteProgram(p);return Err("Shader-Attribute/Uniform fehlen".into())}
     let mut b=0;glGenBuffers(1,&mut b);if b==0{glDeleteProgram(p);return Err("GPU-Puffer konnte nicht erstellt werden".into())}
-    Ok(Pipeline{program:p,buffer:b,position:pi as u32,color:ci as u32})
+    Ok(Pipeline{program:p,buffer:b,position:pi as u32,color:ci as u32,uv:ui as u32,sampler:si})
 }
 
 struct AttribState{index:u32,enabled:c_int,size:c_int,kind:c_int,stride:c_int,normalized:c_int,buffer:c_int,pointer:*mut c_void}
@@ -95,8 +95,8 @@ unsafe fn restore_attrib(a:AttribState){
 /// Draw interleaved XYZ/RGBA vertices. The caller must be on the render thread
 /// with a current GLES2 context. Failed initialization is retried next call.
 pub fn draw(vertices:&[f32])->Result<(),String>{
-    if vertices.is_empty()||vertices.len()%21!=0{return Err("Mesh benötigt Dreiecke mit 7 Floats pro Vertex (XYZ + RGBA)".into())}
-    if vertices.len()>7*1_000_000{return Err("Mesh überschreitet das Größenlimit".into())}
+    if vertices.is_empty()||vertices.len()%27!=0{return Err("Mesh benötigt Dreiecke mit 9 Floats pro Vertex (XYZ + RGBA + UV)".into())}
+    if vertices.len()>9*1_000_000{return Err("Mesh überschreitet das Größenlimit".into())}
     let mut slot=PIPELINE.lock().unwrap_or_else(|e|e.into_inner());
     // Do not cache failures: Pojav may make the GL context current slightly later.
     if slot.is_none(){*slot=Some(unsafe{create()}?);}
@@ -109,17 +109,18 @@ pub fn draw(vertices:&[f32])->Result<(),String>{
         glGetIntegerv(DEPTH_FUNC,&mut old_depth_func);
         glGetBooleanv(DEPTH_WRITEMASK,&mut old_depth_mask);
         let depth_was_enabled=glIsEnabled(DEPTH_TEST)!=0;
-        let old_pos=save_attrib(p.position);let old_col=save_attrib(p.color);
+        let old_pos=save_attrib(p.position);let old_col=save_attrib(p.color);let old_uv=save_attrib(p.uv);
         // Replay after vanilla's opaque pass: equal surface depths pass,
         // while the existing depth buffer still rejects hidden geometry.
         glEnable(DEPTH_TEST);glDepthFunc(LEQUAL);glDepthMask(0);
-        glUseProgram(p.program);glBindBuffer(ARRAY_BUFFER,p.buffer);
+        glUseProgram(p.program);glUniform1i(p.sampler,0);glBindBuffer(ARRAY_BUFFER,p.buffer);
         glBufferData(ARRAY_BUFFER,(vertices.len()*std::mem::size_of::<f32>()) as isize,vertices.as_ptr().cast(),DYNAMIC_DRAW);
-        let stride=(7*std::mem::size_of::<f32>()) as c_int;
+        let stride=(9*std::mem::size_of::<f32>()) as c_int;
         glEnableVertexAttribArray(p.position);glVertexAttribPointer(p.position,3,FLOAT,0,stride,ptr::null());
         glEnableVertexAttribArray(p.color);glVertexAttribPointer(p.color,4,FLOAT,0,stride,(3*std::mem::size_of::<f32>()) as *const c_void);
-        glDrawArrays(TRIANGLES,0,(vertices.len()/7) as c_int);
-        restore_attrib(old_col);restore_attrib(old_pos);
+        glEnableVertexAttribArray(p.uv);glVertexAttribPointer(p.uv,2,FLOAT,0,stride,(7*std::mem::size_of::<f32>()) as *const c_void);
+        glDrawArrays(TRIANGLES,0,(vertices.len()/9) as c_int);
+        restore_attrib(old_uv);restore_attrib(old_col);restore_attrib(old_pos);
         glDepthMask(old_depth_mask);glDepthFunc(old_depth_func as u32);
         if !depth_was_enabled { glDisable(DEPTH_TEST); }
         glBindBuffer(ARRAY_BUFFER,old_buffer as u32);glUseProgram(old_program as u32);
