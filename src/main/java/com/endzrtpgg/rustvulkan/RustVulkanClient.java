@@ -11,12 +11,6 @@ public final class RustVulkanClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         LOGGER.info("Rust renderer prototype loaded for Minecraft 1.21.11.");
-
-        if (NativeBridge.isAvailable()) {
-            LOGGER.info("Rust native core: {}", NativeBridge.probe());
-        } else {
-            LOGGER.info("Rust native library is not available in this launcher process.");
-            LOGGER.info("The Java mod is running without its native Rust core.");
-        }
+        LOGGER.info("Native Rust library loading is temporarily disabled while the settings screen is stabilized.");
     }
 }
