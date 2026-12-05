@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * transformed vertex data to the Rust GLES mesh renderer.
  */
 public final class ChunkMeshBridge {
-    private static final int MAX_FLOATS = 1_890_000; // 210k vertices per frame
+    private static final int MAX_FLOATS = 1_890_000; // 210k vertices per frame, including UVs
     private static final float MAX_DISTANCE_SQUARED_MULTIPLIER = 1.0f;
     private static final Map<Long, SectionMesh> SECTIONS = new ConcurrentHashMap<>();
     private static volatile View currentView;
@@ -83,7 +83,7 @@ public final class ChunkMeshBridge {
                            (float) (section.z - view.cameraZ));
             float[] vertices = section.vertices;
             for (int vertex = 0; vertex + 26 < vertices.length; vertex += 27) {
-                if (frame.size() >= MAX_FLOATS - 21) break;
+                if (frame.size() >= MAX_FLOATS - 27) break;
                 int start = frame.size();
                 boolean valid = true;
                 for (int corner = 0; corner < 3; corner++) {
