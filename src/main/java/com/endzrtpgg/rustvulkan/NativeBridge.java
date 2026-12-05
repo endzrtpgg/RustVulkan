@@ -20,6 +20,8 @@ public final class NativeBridge {
      * Coordinates are clip-space (-1..1). Call only on the render thread.
      */
     public static native String drawColoredMesh(float[] vertices);
+    /** Updates native GLES bindings for Minecraft's block atlas and lightmap. */
+    public static native void setTextureIds(int atlasTexture, int lightmapTexture);
     /** Draws the combined visible vanilla chunk mesh from the render thread. */
     public static native void drawChunkMesh(float[] vertices);
     public static native int renderDistance();
