@@ -17,7 +17,7 @@ fn with_core<T>(operation: impl FnOnce(&mut RendererCore) -> T) -> T {
     operation(&mut guard)
 }
 
-fn to_java_string(mut env: JNIEnv, value: String) -> jstring {
+fn to_java_string(env: JNIEnv, value: String) -> jstring {
     env.new_string(value)
         .expect("could not create Java string")
         .into_raw()
