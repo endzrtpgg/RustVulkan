@@ -5,7 +5,10 @@
   "mixins": [],
   "client": [
     "MinecraftScreenMixin",
-    "GameRendererMixin"
+    "GameRendererMixin",
+    "RenderSectionMixin",
+    "LevelRendererMixin",
+    "ChunkSectionsToRenderMixin"
   ],
   "injectors": {
     "defaultRequire": 1
