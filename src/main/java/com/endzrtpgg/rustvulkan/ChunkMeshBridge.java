@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 import net.minecraft.core.BlockPos;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -15,8 +16,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Captures Minecraft's compiled SOLID/CUTOUT section meshes and submits their
- * transformed vertex data to the Rust GLES mesh renderer.
+ * Captures opaque, translucent and tripwire section meshes and submits each
+ * layer group to the Rust GLES renderer in Minecraft's corresponding pass.
  */
 public final class ChunkMeshBridge {
     private static final int MAX_FLOATS = 2_310_000; // 210k vertices per frame, including UVs and light coordinates
@@ -32,12 +33,20 @@ public final class ChunkMeshBridge {
         int x = origin.getX();
         int y = origin.getY();
         int z = origin.getZ();
-        FloatBuilder combined = new FloatBuilder(1024);
-        appendLayer(combined, meshes.get(ChunkSectionLayer.SOLID));
-        appendLayer(combined, meshes.get(ChunkSectionLayer.CUTOUT));
+        FloatBuilder opaque = new FloatBuilder(1024);
+        FloatBuilder translucent = new FloatBuilder(256);
+        FloatBuilder tripwire = new FloatBuilder(128);
+        appendLayer(opaque, meshes.get(ChunkSectionLayer.SOLID));
+        appendLayer(opaque, meshes.get(ChunkSectionLayer.CUTOUT));
+        appendLayer(translucent, meshes.get(ChunkSectionLayer.TRANSLUCENT));
+        appendLayer(tripwire, meshes.get(ChunkSectionLayer.TRIPWIRE));
         long key = BlockPos.asLong(x, y, z);
-        if (combined.size() == 0) SECTIONS.remove(key);
-        else SECTIONS.put(key, new SectionMesh(x, y, z, combined.toArray()));
+        if (opaque.size() == 0 && translucent.size() == 0 && tripwire.size() == 0) {
+            SECTIONS.remove(key);
+        } else {
+            SECTIONS.put(key, new SectionMesh(x, y, z,
+                opaque.toArray(), translucent.toArray(), tripwire.toArray()));
+        }
     }
 
     public static void remove(BlockPos origin) {
@@ -55,7 +64,7 @@ public final class ChunkMeshBridge {
             cameraX, cameraY, cameraZ);
     }
 
-    public static void renderVisibleSections() {
+    public static void renderVisibleSections(ChunkSectionLayerGroup group) {
         View view = currentView;
         if (view == null || SECTIONS.isEmpty() || !NativeBridge.isAvailable()) return;
 
@@ -75,13 +84,18 @@ public final class ChunkMeshBridge {
             double dy = section.y + 8.0 - view.cameraY;
             double dz = section.z + 8.0 - view.cameraZ;
             if (dx * dx + dy * dy + dz * dz > maxDistanceSquared) continue;
+            float[] vertices = switch (group) {
+                case OPAQUE -> section.opaqueVertices;
+                case TRANSLUCENT -> section.translucentVertices;
+                case TRIPWIRE -> section.tripwireVertices;
+            };
+            if (vertices.length == 0) continue;
             if (frame.size() >= MAX_FLOATS - 33) break;
 
             Matrix4f mvp = new Matrix4f(view.projection).mul(view.modelView)
                 .translate((float) (section.x - view.cameraX),
                            (float) (section.y - view.cameraY),
                            (float) (section.z - view.cameraZ));
-            float[] vertices = section.vertices;
             for (int vertex = 0; vertex + 32 < vertices.length; vertex += 33) {
                 if (frame.size() >= MAX_FLOATS - 27) break;
                 int start = frame.size();
@@ -114,7 +128,7 @@ public final class ChunkMeshBridge {
 
         if (frame.size() >= 33) {
             try {
-                NativeBridge.drawChunkMesh(frame.toArray());
+                NativeBridge.drawChunkMesh(frame.toArray(), group != ChunkSectionLayerGroup.OPAQUE);
             } catch (LinkageError | RuntimeException error) {
                 GlesDiagnostics.setStatus("Rust-Chunk-Mesh: " + error.getClass().getSimpleName());
             }
@@ -179,7 +193,8 @@ public final class ChunkMeshBridge {
         }
     }
 
-    private record SectionMesh(int x, int y, int z, float[] vertices) {}
+    private record SectionMesh(int x, int y, int z, float[] opaqueVertices,
+                               float[] translucentVertices, float[] tripwireVertices) {}
     private record View(Matrix4f modelView, Matrix4f projection,
                         double cameraX, double cameraY, double cameraZ) {}
 
