@@ -14,8 +14,10 @@ public final class RustVulkanClient implements ClientModInitializer {
 
         if (NativeBridge.isAvailable()) {
             LOGGER.info("Rust native bridge: {}", NativeBridge.probe());
+            LOGGER.info("Rust Vulkan probe:\n{}", NativeBridge.vulkanProbe());
         } else {
-            LOGGER.info("Rust native library is not packaged yet; running in bootstrap-only mode.");
+            LOGGER.info("Rust native library is not available in this launcher process.");
+            LOGGER.info("Running in bootstrap-only mode; Vulkan has not been tested.");
         }
     }
 }
