@@ -48,6 +48,20 @@ pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_drawColoredMes
     to_java_string(env,result.unwrap_or_else(|e|format!("Rust GLES Mesh-Fehler: {e}")))
 }
 
+/// Fast JNI entry used once per frame for the combined visible chunk mesh.
+#[no_mangle]
+pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_drawChunkMesh(
+    mut env: JNIEnv, _class: JClass, vertices: JFloatArray
+) {
+    let Ok(len) = env.get_array_length(&vertices) else { return; };
+    let len = len as usize;
+    if len == 0 || len % 21 != 0 || len > 7_000_000 { return; }
+    let mut data = vec![0.0f32; len];
+    if env.get_float_array_region(&vertices, 0, &mut data).is_ok() {
+        let _ = mesh::draw(&data);
+    }
+}
+
 #[no_mangle]
 pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_probe(env: JNIEnv, _class: JClass) -> jstring {
     to_java_string(env,with_core(|r|r.status_message().to_string()))
