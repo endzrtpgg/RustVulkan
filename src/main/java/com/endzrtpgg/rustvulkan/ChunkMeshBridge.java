@@ -163,8 +163,8 @@ public final class ChunkMeshBridge {
                     float green = (data.get(color + 1) & 255) / 255.0f;
                     float blue = (data.get(color + 2) & 255) / 255.0f;
                     float alpha = (data.get(color + 3) & 255) / 255.0f;
-                    float lightBlock = Short.toUnsignedInt(data.getShort(at + lightOffset)) / 240.0f;
-                    float lightSky = Short.toUnsignedInt(data.getShort(at + lightOffset + 2)) / 240.0f;
+                    float lightBlock = (Short.toUnsignedInt(data.getShort(at + lightOffset)) + 8.0f) / 256.0f;
+                    float lightSky = (Short.toUnsignedInt(data.getShort(at + lightOffset + 2)) + 8.0f) / 256.0f;
                     float u = data.getFloat(at + uvOffset);
                     float v = data.getFloat(at + uvOffset + 4);
                     output.add(px); output.add(py); output.add(pz);
