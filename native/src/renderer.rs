@@ -13,7 +13,7 @@ pub enum RendererState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RendererConfig {
     pub render_distance: u8,
-    pub entity_distance_percent: u8,
+    pub entity_distance_percent: u16,
     pub target_fps: u16,
     pub vsync: bool,
 }
