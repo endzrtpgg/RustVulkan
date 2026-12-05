@@ -19,18 +19,16 @@ public abstract class ChunkSectionsToRenderMixin {
     private void rustvulkan$drawRustMeshes(ChunkSectionLayerGroup group,
                                            GpuSampler sampler,
                                            CallbackInfo ci) {
-        if (group == ChunkSectionLayerGroup.OPAQUE) {
-            try {
-                Minecraft minecraft = Minecraft.getInstance();
-                int atlas = ((GlTexture) minecraft.getTextureManager()
-                    .getTexture(TextureAtlas.LOCATION_BLOCKS).getTexture()).glId();
-                int lightmap = ((GlTexture) minecraft.gameRenderer.lightTexture()
-                    .getTextureView().texture()).glId();
-                NativeBridge.setTextureIds(atlas, lightmap);
-            } catch (LinkageError | RuntimeException ignored) {
-                // The native renderer waits until the GL backend exposes both textures.
-            }
-            ChunkMeshBridge.renderVisibleSections();
+        try {
+            Minecraft minecraft = Minecraft.getInstance();
+            int atlas = ((GlTexture) minecraft.getTextureManager()
+                .getTexture(TextureAtlas.LOCATION_BLOCKS).getTexture()).glId();
+            int lightmap = ((GlTexture) minecraft.gameRenderer.lightTexture()
+                .getTextureView().texture()).glId();
+            NativeBridge.setTextureIds(atlas, lightmap);
+        } catch (LinkageError | RuntimeException ignored) {
+            // The native renderer waits until the GL backend exposes both textures.
         }
+        ChunkMeshBridge.renderVisibleSections(group);
     }
 }
