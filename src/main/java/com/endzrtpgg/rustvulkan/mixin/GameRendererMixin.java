@@ -1,6 +1,7 @@
 package com.endzrtpgg.rustvulkan.mixin;
 
 import com.endzrtpgg.rustvulkan.NativeBridge;
+import com.endzrtpgg.rustvulkan.GlesDiagnostics;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -11,7 +12,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Mixin(targets = "net.minecraft.client.renderer.GameRenderer")
 public abstract class GameRendererMixin {
     private static final AtomicBoolean RUSTVULKAN$PROBED = new AtomicBoolean(false);
-    private static volatile String rustvulkan$glesStatus = "GLES-Kontext noch nicht geprüft";
 
     /**
      * GameRenderer.render runs on Minecraft's render thread with its GL context
@@ -22,17 +22,14 @@ public abstract class GameRendererMixin {
         if (!RUSTVULKAN$PROBED.compareAndSet(false, true)) return;
         try {
             if (NativeBridge.isAvailable()) {
-                rustvulkan$glesStatus = NativeBridge.glesInfo();
+                GlesDiagnostics.setStatus(NativeBridge.glesInfo());
             } else {
-                rustvulkan$glesStatus = "Native Rust-Bibliothek nicht geladen";
+                GlesDiagnostics.setStatus("Native Rust-Bibliothek nicht geladen");
             }
         } catch (LinkageError | RuntimeException error) {
-            rustvulkan$glesStatus = "GLES-Abfrage fehlgeschlagen: "
-                + error.getClass().getSimpleName();
+            GlesDiagnostics.setStatus("GLES-Abfrage fehlgeschlagen: "
+                + error.getClass().getSimpleName());
         }
     }
 
-    public static String rustvulkan$getGlesStatus() {
-        return rustvulkan$glesStatus;
-    }
 }
