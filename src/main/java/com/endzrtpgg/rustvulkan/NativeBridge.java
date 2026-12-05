@@ -19,7 +19,9 @@ public final class NativeBridge {
      * Each vertex is 7 floats; each triangle is 21 floats.
      * Coordinates are clip-space (-1..1). Call only on the render thread.
      */
-    public static native String drawColoredMesh(float[] vertices);\n    /** Draws the combined visible vanilla chunk mesh from the render thread. */\n    public static native void drawChunkMesh(float[] vertices);
+    public static native String drawColoredMesh(float[] vertices);
+    /** Draws the combined visible vanilla chunk mesh from the render thread. */
+    public static native void drawChunkMesh(float[] vertices);
     public static native int renderDistance();
     public static native void setRenderDistance(int distance);
     public static native int entityDistancePercent();
