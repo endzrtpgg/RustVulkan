@@ -24,6 +24,13 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:0.141.4+1.21.11"
     modCompileOnly "com.terraformersmc:modmenu:17.0.1"
+    annotationProcessor "net.fabricmc:sponge-mixin:0.15.4+mixin.0.8.7"
+}
+
+loom {
+    mixin {
+        defaultRefmapName = "rustvulkan-refmap.json"
+    }
 }
 
 processResources {
