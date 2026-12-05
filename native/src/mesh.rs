@@ -27,6 +27,11 @@ const DEPTH_TEST: u32 = 0x0B71;
 const DEPTH_FUNC: u32 = 0x0B74;
 const DEPTH_WRITEMASK: u32 = 0x0B72;
 const LEQUAL: u32 = 0x0203;
+const BLEND: u32 = 0x0BE2;
+const BLEND_SRC_RGB: u32 = 0x80C9;
+const BLEND_DST_RGB: u32 = 0x80C8;
+const SRC_ALPHA: u32 = 0x0302;
+const ONE_MINUS_SRC_ALPHA: u32 = 0x0303;
 const TEXTURE_2D: u32 = 0x0DE1;
 const TEXTURE0: u32 = 0x84C0;
 const TEXTURE1: u32 = 0x84C1;
@@ -58,6 +63,7 @@ unsafe extern "C" {
     fn glIsEnabled(cap:u32)->u8; fn glEnable(cap:u32); fn glDisable(cap:u32);
     fn glDepthFunc(func:u32); fn glDepthMask(flag:u8); fn glGetBooleanv(pname:u32,data:*mut u8);
     fn glActiveTexture(texture:u32); fn glBindTexture(target:u32,texture:u32);
+    fn glBlendFunc(source:u32,destination:u32);
 }
 
 struct Pipeline { program:u32, buffer:u32, position:u32, color:u32, uv:u32, light:u32, sampler:c_int, lightmap_sampler:c_int }
@@ -107,7 +113,7 @@ unsafe fn restore_attrib(a:AttribState){
 
 /// Draw interleaved XYZ/RGBA vertices. The caller must be on the render thread
 /// with a current GLES2 context. Failed initialization is retried next call.
-pub fn draw(vertices:&[f32])->Result<(),String>{
+pub fn draw(vertices:&[f32], transparent: bool)->Result<(),String>{
     if vertices.is_empty()||vertices.len()%33!=0{return Err("Mesh benötigt Dreiecke mit 11 Floats pro Vertex (XYZ + RGBA + UV + Licht)".into())}
     if vertices.len()>11*1_000_000{return Err("Mesh überschreitet das Größenlimit".into())}
     let atlas=ATLAS_TEXTURE.load(Ordering::Relaxed);
@@ -118,11 +124,13 @@ pub fn draw(vertices:&[f32])->Result<(),String>{
     if slot.is_none(){*slot=Some(unsafe{create()}?);}
     let p=slot.as_ref().unwrap();
     unsafe{
-        let(mut old_program,mut old_buffer,mut old_depth_func,mut old_active)=(0,0,0,0);
+        let(mut old_program,mut old_buffer,mut old_depth_func,mut old_active,mut old_blend_src,mut old_blend_dst)=(0,0,0,0,0,0);
         let mut old_depth_mask=1u8;
         glGetIntegerv(CURRENT_PROGRAM,&mut old_program);
         glGetIntegerv(ARRAY_BUFFER_BINDING,&mut old_buffer);
         glGetIntegerv(DEPTH_FUNC,&mut old_depth_func);
+        glGetIntegerv(BLEND_SRC_RGB,&mut old_blend_src); glGetIntegerv(BLEND_DST_RGB,&mut old_blend_dst);
+        let blend_was_enabled=glIsEnabled(BLEND)!=0;
         glGetIntegerv(ACTIVE_TEXTURE,&mut old_active);
         glActiveTexture(TEXTURE0); let mut old_texture0=0; glGetIntegerv(TEXTURE_BINDING_2D,&mut old_texture0);
         glActiveTexture(TEXTURE1); let mut old_texture1=0; glGetIntegerv(TEXTURE_BINDING_2D,&mut old_texture1);
@@ -132,6 +140,7 @@ pub fn draw(vertices:&[f32])->Result<(),String>{
         // Replay after vanilla's opaque pass: equal surface depths pass,
         // while the existing depth buffer still rejects hidden geometry.
         glEnable(DEPTH_TEST);glDepthFunc(LEQUAL);glDepthMask(0);
+        if transparent { glEnable(BLEND); glBlendFunc(SRC_ALPHA,ONE_MINUS_SRC_ALPHA); } else { glDisable(BLEND); }
         glUseProgram(p.program);glUniform1i(p.sampler,0);glUniform1i(p.lightmap_sampler,1);
         glActiveTexture(TEXTURE0);glBindTexture(TEXTURE_2D,atlas);
         glActiveTexture(TEXTURE1);glBindTexture(TEXTURE_2D,lightmap);
@@ -145,6 +154,8 @@ pub fn draw(vertices:&[f32])->Result<(),String>{
         glDrawArrays(TRIANGLES,0,(vertices.len()/11) as c_int);
         restore_attrib(old_light);restore_attrib(old_uv);restore_attrib(old_col);restore_attrib(old_pos);
         glDepthMask(old_depth_mask);glDepthFunc(old_depth_func as u32);
+        glBlendFunc(old_blend_src as u32,old_blend_dst as u32);
+        if blend_was_enabled { glEnable(BLEND); } else { glDisable(BLEND); }
         if !depth_was_enabled { glDisable(DEPTH_TEST); }
         glBindBuffer(ARRAY_BUFFER,old_buffer as u32);glUseProgram(old_program as u32);
         glActiveTexture(TEXTURE1);glBindTexture(TEXTURE_2D,old_texture1 as u32);
