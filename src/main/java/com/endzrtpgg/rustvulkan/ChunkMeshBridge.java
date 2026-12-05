@@ -1,0 +1,183 @@
+package com.endzrtpgg.rustvulkan;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.core.BlockPos;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
+import org.joml.Vector4f;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Captures Minecraft's compiled SOLID/CUTOUT section meshes and submits their
+ * transformed vertex data to the Rust GLES mesh renderer.
+ */
+public final class ChunkMeshBridge {
+    private static final int MAX_FLOATS = 1_470_000; // 210k vertices per frame
+    private static final float MAX_DISTANCE_SQUARED_MULTIPLIER = 1.0f;
+    private static final Map<Long, SectionMesh> SECTIONS = new ConcurrentHashMap<>();
+    private static volatile View currentView;
+
+    private ChunkMeshBridge() {}
+
+    public static void capture(BlockPos origin, Map<ChunkSectionLayer, MeshData> meshes) {
+        if (!NativeBridge.isAvailable() || origin == null || meshes == null) return;
+        int x = origin.getX();
+        int y = origin.getY();
+        int z = origin.getZ();
+        FloatBuilder combined = new FloatBuilder(1024);
+        appendLayer(combined, meshes.get(ChunkSectionLayer.SOLID));
+        appendLayer(combined, meshes.get(ChunkSectionLayer.CUTOUT));
+        long key = BlockPos.asLong(x, y, z);
+        if (combined.size() == 0) SECTIONS.remove(key);
+        else SECTIONS.put(key, new SectionMesh(x, y, z, combined.toArray()));
+    }
+
+    public static void remove(BlockPos origin) {
+        if (origin != null) SECTIONS.remove(origin.asLong());
+    }
+
+    public static void setView(Matrix4fc modelView, Matrix4fc projection,
+                               double cameraX, double cameraY, double cameraZ) {
+        if (modelView == null || projection == null) return;
+        currentView = new View(new Matrix4f(modelView), new Matrix4f(projection),
+            cameraX, cameraY, cameraZ);
+    }
+
+    public static void renderVisibleSections() {
+        View view = currentView;
+        if (view == null || SECTIONS.isEmpty() || !NativeBridge.isAvailable()) return;
+
+        int configuredDistance;
+        try {
+            configuredDistance = NativeBridge.renderDistance();
+        } catch (LinkageError | RuntimeException error) {
+            configuredDistance = 8;
+        }
+        double maxDistance = (Math.max(2, configuredDistance) + 2.0) * 16.0;
+        double maxDistanceSquared = maxDistance * maxDistance * MAX_DISTANCE_SQUARED_MULTIPLIER;
+
+        FloatBuilder frame = new FloatBuilder(65_536);
+        Vector4f clip = new Vector4f();
+        for (SectionMesh section : SECTIONS.values()) {
+            double dx = section.x + 8.0 - view.cameraX;
+            double dy = section.y + 8.0 - view.cameraY;
+            double dz = section.z + 8.0 - view.cameraZ;
+            if (dx * dx + dy * dy + dz * dz > maxDistanceSquared) continue;
+            if (frame.size() >= MAX_FLOATS - 21) break;
+
+            Matrix4f mvp = new Matrix4f(view.projection).mul(view.modelView)
+                .translate((float) (section.x - view.cameraX),
+                           (float) (section.y - view.cameraY),
+                           (float) (section.z - view.cameraZ));
+            float[] vertices = section.vertices;
+            for (int vertex = 0; vertex + 20 < vertices.length; vertex += 21) {
+                if (frame.size() >= MAX_FLOATS - 21) break;
+                int start = frame.size();
+                boolean valid = true;
+                for (int corner = 0; corner < 3; corner++) {
+                    int offset = vertex + corner * 7;
+                    mvp.transform(vertices[offset], vertices[offset + 1],
+                        vertices[offset + 2], 1.0f, clip);
+                    float w = clip.w;
+                    if (Math.abs(w) < 1.0e-6f || !Float.isFinite(w)) {
+                        valid = false;
+                        break;
+                    }
+                    float invW = 1.0f / w;
+                    frame.add(clip.x * invW);
+                    frame.add(clip.y * invW);
+                    frame.add(clip.z * invW);
+                    frame.add(vertices[offset + 3]);
+                    frame.add(vertices[offset + 4]);
+                    frame.add(vertices[offset + 5]);
+                    frame.add(vertices[offset + 6]);
+                }
+                if (!valid) frame.truncate(start);
+            }
+        }
+
+        if (frame.size() >= 21) {
+            try {
+                NativeBridge.drawChunkMesh(frame.toArray());
+            } catch (LinkageError | RuntimeException error) {
+                GlesDiagnostics.setStatus("Rust-Chunk-Mesh: " + error.getClass().getSimpleName());
+            }
+        }
+    }
+
+    private static void appendLayer(FloatBuilder output, MeshData mesh) {
+        if (mesh == null) return;
+        try {
+            MeshData.DrawState draw = mesh.drawState();
+            VertexFormat format = draw.format();
+            if (!format.contains(VertexFormatElement.POSITION)
+                || !format.contains(VertexFormatElement.COLOR)) return;
+
+            int stride = format.getVertexSize();
+            int positionOffset = format.getOffset(VertexFormatElement.POSITION);
+            int colorOffset = format.getOffset(VertexFormatElement.COLOR);
+            ByteBuffer data = mesh.vertexBuffer().duplicate().order(ByteOrder.nativeOrder());
+            int count = draw.vertexCount();
+            if (stride <= 0 || count <= 0 || (long) stride * count > data.limit()) return;
+
+            VertexFormat.Mode mode = draw.mode();
+            int[] order;
+            if (mode == VertexFormat.Mode.QUADS) {
+                order = new int[] {0, 1, 2, 0, 2, 3};
+            } else if (mode == VertexFormat.Mode.TRIANGLES) {
+                order = new int[] {0, 1, 2};
+            } else {
+                return;
+            }
+
+            int groupSize = mode == VertexFormat.Mode.QUADS ? 4 : 3;
+            for (int base = 0; base + groupSize <= count; base += groupSize) {
+                for (int index : order) {
+                    int vertex = base + index;
+                    int at = vertex * stride;
+                    float px = data.getFloat(at + positionOffset);
+                    float py = data.getFloat(at + positionOffset + 4);
+                    float pz = data.getFloat(at + positionOffset + 8);
+                    int color = at + colorOffset;
+                    float red = (data.get(color) & 255) / 255.0f;
+                    float green = (data.get(color + 1) & 255) / 255.0f;
+                    float blue = (data.get(color + 2) & 255) / 255.0f;
+                    float alpha = (data.get(color + 3) & 255) / 255.0f;
+                    output.add(px); output.add(py); output.add(pz);
+                    output.add(red); output.add(green); output.add(blue); output.add(alpha);
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // A malformed or unexpected vanilla vertex format is skipped safely.
+        }
+    }
+
+    private record SectionMesh(int x, int y, int z, float[] vertices) {}
+    private record View(Matrix4f modelView, Matrix4f projection,
+                        double cameraX, double cameraY, double cameraZ) {}
+
+    private static final class FloatBuilder {
+        private float[] values;
+        private int size;
+        FloatBuilder(int initial) { values = new float[Math.max(21, initial)]; }
+        int size() { return size; }
+        void add(float value) {
+            if (size == values.length) {
+                int next = Math.min(MAX_FLOATS, Math.max(values.length + 21, values.length * 2));
+                if (next <= values.length) return;
+                values = java.util.Arrays.copyOf(values, next);
+            }
+            if (size < MAX_FLOATS) values[size++] = value;
+        }
+        void truncate(int newSize) { size = Math.max(0, newSize); }
+        float[] toArray() { return java.util.Arrays.copyOf(values, size); }
+    }
+}
