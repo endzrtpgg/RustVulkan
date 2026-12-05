@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "rustvulkan",
   "version": "${version}",
-  "name": "RustVulkan",
-  "description": "An experimental Minecraft renderer project with a native Rust core.",
+  "name": "Rust Renderer",
+  "description": "Experimental Minecraft renderer project with a native Rust core.",
   "environment": "client",
   "entrypoints": {
     "client": [
@@ -13,6 +13,9 @@
       "com.endzrtpgg.rustvulkan.RustVulkanModMenu"
     ]
   },
+  "mixins": [
+    "rustvulkan.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.18.1",
     "fabric-api": "*",
