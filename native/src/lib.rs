@@ -71,7 +71,7 @@ pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_setEntityDista
     _class: JClass,
     percent: jint,
 ) {
-    update_config(|config| config.entity_distance_percent = percent.clamp(50, 500) as u8);
+    update_config(|config| config.entity_distance_percent = percent.clamp(50, 500) as u16);
 }
 
 #[no_mangle]
