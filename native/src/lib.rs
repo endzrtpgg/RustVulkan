@@ -48,6 +48,14 @@ pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_drawColoredMes
     to_java_string(env,result.unwrap_or_else(|e|format!("Rust GLES Mesh-Fehler: {e}")))
 }
 
+/// Stores OpenGL texture handles supplied by Minecraft's render thread.
+#[no_mangle]
+pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_setTextureIds(
+    _env: JNIEnv, _class: JClass, atlas: jint, lightmap: jint
+) {
+    mesh::set_textures(atlas.max(0) as u32, lightmap.max(0) as u32);
+}
+
 /// Fast JNI entry used once per frame for the combined visible chunk mesh.
 #[no_mangle]
 pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_drawChunkMesh(
