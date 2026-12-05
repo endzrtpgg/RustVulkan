@@ -1,4 +1,6 @@
-//! Rust-owned GLES2 colored mesh pipeline.
+//! Rust-owned GLES2 mesh pipeline using Minecraft's block atlas and live 16x16 lightmap.
+//! Vertex color carries vanilla tint, directional face shade and ambient occlusion; UV2 samples
+//! the lightmap containing dimension ambient light, sky/block light, gamma and vision effects.
 //! Vertex layout: position.xyz + color.rgba + atlas.uv + block/sky light (11 f32 values per vertex).
 use std::ffi::{c_void, CStr, CString};
 use std::os::raw::{c_char, c_int, c_uchar};
@@ -80,7 +82,7 @@ unsafe fn shader(kind:u32, source:&CString)->Result<u32,String>{
 }
 unsafe fn create()->Result<Pipeline,String>{
     let vs_src=CString::new("attribute vec3 aPos; attribute vec4 aColor; attribute vec2 aUV; attribute vec2 aLight; varying vec4 vColor; varying vec2 vUV; varying vec2 vLight; void main(){gl_Position=vec4(aPos,1.0); vColor=aColor; vUV=aUV; vLight=aLight;}").unwrap();
-    let fs_src=CString::new("precision mediump float; varying vec4 vColor; varying vec2 vUV; varying vec2 vLight; uniform sampler2D uAtlas; uniform sampler2D uLightmap; void main(){vec4 base=texture2D(uAtlas,vUV)*vColor; vec3 light=texture2D(uLightmap,vLight).rgb; gl_FragColor=vec4(base.rgb*light,base.a);}").unwrap();
+    let fs_src=CString::new("precision mediump float; varying vec4 vColor; varying vec2 vUV; varying vec2 vLight; uniform sampler2D uAtlas; uniform sampler2D uLightmap; void main(){vec4 base=texture2D(uAtlas,vUV)*vColor; vec2 lightUV=clamp(vLight,vec2(0.03125),vec2(0.96875)); vec3 light=texture2D(uLightmap,lightUV).rgb; gl_FragColor=vec4(base.rgb*light,base.a);}").unwrap();
     let vs=shader(VERTEX_SHADER,&vs_src)?; let fs=match shader(FRAGMENT_SHADER,&fs_src){Ok(s)=>s,Err(e)=>{glDeleteShader(vs);return Err(e)}};
     let p=glCreateProgram(); if p==0{glDeleteShader(vs);glDeleteShader(fs);return Err("glCreateProgram fehlgeschlagen".into())}
     glAttachShader(p,vs);glAttachShader(p,fs);glLinkProgram(p);glDeleteShader(vs);glDeleteShader(fs);
