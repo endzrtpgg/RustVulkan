@@ -1,6 +1,5 @@
 package com.endzrtpgg.rustvulkan;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
@@ -24,6 +23,7 @@ public final class ChunkMeshBridge {
     private static final float MAX_DISTANCE_SQUARED_MULTIPLIER = 1.0f;
     private static final Map<Long, SectionMesh> SECTIONS = new ConcurrentHashMap<>();
     private static volatile View currentView;
+    private static volatile Matrix4f currentProjection;
 
     private ChunkMeshBridge() {}
 
@@ -44,8 +44,12 @@ public final class ChunkMeshBridge {
         if (origin != null) SECTIONS.remove(origin.asLong());
     }
 
-    public static void setView(Matrix4fc modelView, Matrix4fc projection,
-                               double cameraX, double cameraY, double cameraZ) {
+    public static void setProjection(Matrix4fc projection) {
+        if (projection != null) currentProjection = new Matrix4f(projection);
+    }
+
+    public static void setView(Matrix4fc modelView, double cameraX, double cameraY, double cameraZ) {
+        Matrix4f projection = currentProjection;
         if (modelView == null || projection == null) return;
         currentView = new View(new Matrix4f(modelView), new Matrix4f(projection),
             cameraX, cameraY, cameraZ);
