@@ -221,8 +221,10 @@ public final class ChunkMeshBridge {
         float green = (data.get(color + 1) & 255) / 255.0f;
         float blue = (data.get(color + 2) & 255) / 255.0f;
         float alpha = (data.get(color + 3) & 255) / 255.0f;
-        float lightBlock = (Short.toUnsignedInt(data.getShort(at + lightOffset)) + 8.0f) / 256.0f;
-        float lightSky = (Short.toUnsignedInt(data.getShort(at + lightOffset + 2)) + 8.0f) / 256.0f;
+        // UV2 stores block and sky light as 0..240 in steps of 16.
+        // Shift each sample to the center of its 16x16 lightmap texel.
+        float lightBlock = lightmapTexelCenter(data.getShort(at + lightOffset));
+        float lightSky = lightmapTexelCenter(data.getShort(at + lightOffset + 2));
         float u = data.getFloat(at + uvOffset);
         float v = data.getFloat(at + uvOffset + 4);
         output.add(px); output.add(py); output.add(pz);
@@ -230,6 +232,12 @@ public final class ChunkMeshBridge {
         output.add(u); output.add(v);
         output.add(Math.min(1.0f, lightBlock));
         output.add(Math.min(1.0f, lightSky));
+    }
+
+    private static float lightmapTexelCenter(short packedCoordinate) {
+        int coordinate = Short.toUnsignedInt(packedCoordinate) & 0xFFF0;
+        coordinate = Math.min(240, coordinate);
+        return (coordinate + 8.0f) / 256.0f;
     }
 
     private record SectionMesh(int x, int y, int z, float[] opaqueVertices,
