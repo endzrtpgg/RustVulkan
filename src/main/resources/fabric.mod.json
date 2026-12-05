@@ -3,11 +3,14 @@
   "id": "rustvulkan",
   "version": "${version}",
   "name": "RustVulkan",
-  "description": "An experimental Rust-powered Vulkan rendering project for Android Minecraft Java.",
+  "description": "An experimental Minecraft renderer project with a native Rust core.",
   "environment": "client",
   "entrypoints": {
     "client": [
       "com.endzrtpgg.rustvulkan.RustVulkanClient"
+    ],
+    "modmenu": [
+      "com.endzrtpgg.rustvulkan.RustVulkanModMenu"
     ]
   },
   "depends": {
@@ -15,5 +18,8 @@
     "fabric-api": "*",
     "minecraft": "~1.21.11",
     "java": ">=21"
+  },
+  "suggests": {
+    "modmenu": ">=17.0.1"
   }
 }
