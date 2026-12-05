@@ -115,7 +115,7 @@ pub fn draw(vertices:&[f32])->Result<(),String>{
         glEnable(DEPTH_TEST);glDepthFunc(LEQUAL);glDepthMask(0);
         glUseProgram(p.program);glUniform1i(p.sampler,0);glBindBuffer(ARRAY_BUFFER,p.buffer);
         glBufferData(ARRAY_BUFFER,(vertices.len()*std::mem::size_of::<f32>()) as isize,vertices.as_ptr().cast(),DYNAMIC_DRAW);
-        let stride=(11*std::mem::size_of::<f32>()) as c_int
+        let stride=(11*std::mem::size_of::<f32>()) as c_int;
         glEnableVertexAttribArray(p.position);glVertexAttribPointer(p.position,3,FLOAT,0,stride,ptr::null());
         glEnableVertexAttribArray(p.color);glVertexAttribPointer(p.color,4,FLOAT,0,stride,(3*std::mem::size_of::<f32>()) as *const c_void);
         glEnableVertexAttribArray(p.uv);glVertexAttribPointer(p.uv,2,FLOAT,0,stride,(7*std::mem::size_of::<f32>()) as *const c_void);
