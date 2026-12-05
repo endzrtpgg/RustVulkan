@@ -10,7 +10,8 @@ public final class RustVulkanClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("Rust renderer prototype loaded for Minecraft 1.21.11.");
-        LOGGER.info("Native Rust library loading is temporarily disabled while the settings screen is stabilized.");
+        RustVulkanConfig.load();
+        LOGGER.info("Rust renderer prototype loaded. Video settings are redirected to the Rust settings screen.");
+        LOGGER.info("The Minecraft rendering backend is not replaced yet.");
     }
 }
