@@ -23,6 +23,10 @@ const ATTRIB_TYPE: u32 = 0x8625;
 const ATTRIB_NORMALIZED: u32 = 0x886A;
 const ATTRIB_BUFFER: u32 = 0x889F;
 const ATTRIB_POINTER: u32 = 0x8645;
+const DEPTH_TEST: u32 = 0x0B71;
+const DEPTH_FUNC: u32 = 0x0B74;
+const DEPTH_WRITEMASK: u32 = 0x0B72;
+const LEQUAL: u32 = 0x0203;
 
 #[link(name = "GLESv2")]
 unsafe extern "C" {
@@ -39,6 +43,8 @@ unsafe extern "C" {
     fn glEnableVertexAttribArray(i:u32); fn glDisableVertexAttribArray(i:u32);
     fn glVertexAttribPointer(i:u32,size:c_int,t:u32,n:u8,stride:c_int,p:*const c_void);
     fn glDrawArrays(mode:u32,first:c_int,count:c_int);
+    fn glIsEnabled(cap:u32)->u8; fn glEnable(cap:u32); fn glDisable(cap:u32);
+    fn glDepthFunc(func:u32); fn glDepthMask(flag:u8); fn glGetBooleanv(pname:u32,data:*mut u8);
 }
 
 struct Pipeline { program:u32, buffer:u32, position:u32, color:u32 }
@@ -96,15 +102,27 @@ pub fn draw(vertices:&[f32])->Result<(),String>{
     if slot.is_none(){*slot=Some(unsafe{create()}?);}
     let p=slot.as_ref().unwrap();
     unsafe{
-        let(mut old_program,mut old_buffer)=(0,0);glGetIntegerv(CURRENT_PROGRAM,&mut old_program);glGetIntegerv(ARRAY_BUFFER_BINDING,&mut old_buffer);
+        let(mut old_program,mut old_buffer,mut old_depth_func)=(0,0,0);
+        let mut old_depth_mask=1u8;
+        glGetIntegerv(CURRENT_PROGRAM,&mut old_program);
+        glGetIntegerv(ARRAY_BUFFER_BINDING,&mut old_buffer);
+        glGetIntegerv(DEPTH_FUNC,&mut old_depth_func);
+        glGetBooleanv(DEPTH_WRITEMASK,&mut old_depth_mask);
+        let depth_was_enabled=glIsEnabled(DEPTH_TEST)!=0;
         let old_pos=save_attrib(p.position);let old_col=save_attrib(p.color);
+        // Replay after vanilla's opaque pass: equal surface depths pass,
+        // while the existing depth buffer still rejects hidden geometry.
+        glEnable(DEPTH_TEST);glDepthFunc(LEQUAL);glDepthMask(0);
         glUseProgram(p.program);glBindBuffer(ARRAY_BUFFER,p.buffer);
         glBufferData(ARRAY_BUFFER,(vertices.len()*std::mem::size_of::<f32>()) as isize,vertices.as_ptr().cast(),DYNAMIC_DRAW);
         let stride=(7*std::mem::size_of::<f32>()) as c_int;
         glEnableVertexAttribArray(p.position);glVertexAttribPointer(p.position,3,FLOAT,0,stride,ptr::null());
         glEnableVertexAttribArray(p.color);glVertexAttribPointer(p.color,4,FLOAT,0,stride,(3*std::mem::size_of::<f32>()) as *const c_void);
         glDrawArrays(TRIANGLES,0,(vertices.len()/7) as c_int);
-        restore_attrib(old_col);restore_attrib(old_pos);glBindBuffer(ARRAY_BUFFER,old_buffer as u32);glUseProgram(old_program as u32);
+        restore_attrib(old_col);restore_attrib(old_pos);
+        glDepthMask(old_depth_mask);glDepthFunc(old_depth_func as u32);
+        if !depth_was_enabled { glDisable(DEPTH_TEST); }
+        glBindBuffer(ARRAY_BUFFER,old_buffer as u32);glUseProgram(old_program as u32);
     }
     Ok(())
 }
