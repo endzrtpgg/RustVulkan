@@ -1,9 +1,9 @@
 mod renderer;
 
 use jni::objects::JClass;
-use jni::sys::{jint, jlong, jstring};
+use jni::sys::{jboolean, jint, jlong, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
-use renderer::RendererCore;
+use renderer::{RendererConfig, RendererCore};
 use std::sync::{Mutex, OnceLock};
 
 static CORE: OnceLock<Mutex<RendererCore>> = OnceLock::new();
@@ -21,6 +21,14 @@ fn to_java_string(mut env: JNIEnv, value: String) -> jstring {
     env.new_string(value)
         .expect("could not create Java string")
         .into_raw()
+}
+
+fn update_config(update: impl FnOnce(&mut RendererConfig)) {
+    with_core(|renderer| {
+        let mut config = renderer.config().clone();
+        update(&mut config);
+        renderer.set_config(config);
+    });
 }
 
 #[no_mangle]
@@ -46,11 +54,58 @@ pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_setRenderDista
     _class: JClass,
     distance: jint,
 ) {
-    with_core(|renderer| {
-        let mut config = renderer.config().clone();
-        config.render_distance = distance.clamp(2, 32) as u8;
-        renderer.set_config(config);
-    });
+    update_config(|config| config.render_distance = distance.clamp(2, 32) as u8);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_entityDistancePercent(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jint {
+    with_core(|renderer| renderer.config().entity_distance_percent as jint)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_setEntityDistancePercent(
+    _env: JNIEnv,
+    _class: JClass,
+    percent: jint,
+) {
+    update_config(|config| config.entity_distance_percent = percent.clamp(50, 500) as u8);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_targetFps(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jint {
+    with_core(|renderer| renderer.config().target_fps as jint)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_setTargetFps(
+    _env: JNIEnv,
+    _class: JClass,
+    fps: jint,
+) {
+    update_config(|config| config.target_fps = fps.clamp(30, 500) as u16);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_vsync(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jboolean {
+    with_core(|renderer| if renderer.config().vsync { JNI_TRUE } else { JNI_FALSE })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_setVsync(
+    _env: JNIEnv,
+    _class: JClass,
+    enabled: jboolean,
+) {
+    update_config(|config| config.vsync = enabled != JNI_FALSE);
 }
 
 #[no_mangle]
