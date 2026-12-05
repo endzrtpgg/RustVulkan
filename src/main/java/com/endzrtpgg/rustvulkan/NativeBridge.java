@@ -16,7 +16,7 @@ public final class NativeBridge {
     public static native String drawDiagnosticTriangle();
     /**
      * Draws triangles from interleaved position.xyz + color.rgba floats.
-     * Each vertex is 7 floats; each triangle is 21 floats.
+     * Each vertex is 11 floats including atlas UV and lightmap UV.
      * Coordinates are clip-space (-1..1). Call only on the render thread.
      */
     public static native String drawColoredMesh(float[] vertices);
