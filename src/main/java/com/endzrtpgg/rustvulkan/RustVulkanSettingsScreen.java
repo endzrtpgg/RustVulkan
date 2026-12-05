@@ -78,7 +78,7 @@ public final class RustVulkanSettingsScreen extends Screen {
                 long frameCount = NativeBridge.beginFrame();
                 nativeStatus = NativeBridge.probe() + " | "
                     + RustVulkanConfig.verifyNativeSettings()
-                    + " | JNI-Aufrufe: " + frameCount + " (kein GPU-Frame)";
+                    + " | JNI-Aufrufe: " + frameCount + " (JNI-Test)";
             } else {
                 nativeStatus = "Native Rust-Bibliothek nicht geladen";
             }
@@ -92,7 +92,7 @@ public final class RustVulkanSettingsScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(this.font, this.title, this.width / 2, 35, 0xFFFFFF);
         graphics.drawCenteredString(this.font,
-            Component.literal("Grafik-Backend: Minecraft / OpenGL ES nicht angebunden"),
+            Component.literal("Rust GLES: GPU-Mesh-Pipeline (XYZ + RGBA)"),
             this.width / 2, 245, 0xE0E0E0);
         graphics.drawCenteredString(this.font,
             Component.literal("Rust-Core: " + nativeStatus), this.width / 2, 263, 0xE0E0E0);
