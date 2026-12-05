@@ -38,8 +38,8 @@ pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_drawColoredMes
 ) -> jstring {
     let result=(|| -> Result<String,String> {
         let len=env.get_array_length(&vertices).map_err(|e|e.to_string())? as usize;
-        if len==0 || len%21!=0 { return Err("Mesh-Format: XYZ+RGBA, 7 Floats pro Vertex, 3 Vertices pro Dreieck".into()); }
-        if len>7_000_000 { return Err("Mesh zu groß (Limit: 1 Million Vertices)".into()); }
+        if len==0 || len%33!=0 { return Err("Mesh-Format: XYZ+RGBA+UV+Licht, 11 Floats pro Vertex".into()); }
+        if len>11_000_000 { return Err("Mesh zu groß (Limit: 1 Million Vertices)".into()); }
         let mut data=vec![0.0f32;len];
         env.get_float_array_region(&vertices,0,&mut data).map_err(|e|e.to_string())?;
         mesh::draw(&data, false)?;
