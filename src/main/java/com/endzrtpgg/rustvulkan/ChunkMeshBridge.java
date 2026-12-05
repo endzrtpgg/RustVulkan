@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * transformed vertex data to the Rust GLES mesh renderer.
  */
 public final class ChunkMeshBridge {
-    private static final int MAX_FLOATS = 1_470_000; // 210k vertices per frame
+    private static final int MAX_FLOATS = 1_890_000; // 210k vertices per frame
     private static final float MAX_DISTANCE_SQUARED_MULTIPLIER = 1.0f;
     private static final Map<Long, SectionMesh> SECTIONS = new ConcurrentHashMap<>();
     private static volatile View currentView;
@@ -75,19 +75,19 @@ public final class ChunkMeshBridge {
             double dy = section.y + 8.0 - view.cameraY;
             double dz = section.z + 8.0 - view.cameraZ;
             if (dx * dx + dy * dy + dz * dz > maxDistanceSquared) continue;
-            if (frame.size() >= MAX_FLOATS - 21) break;
+            if (frame.size() >= MAX_FLOATS - 27) break;
 
             Matrix4f mvp = new Matrix4f(view.projection).mul(view.modelView)
                 .translate((float) (section.x - view.cameraX),
                            (float) (section.y - view.cameraY),
                            (float) (section.z - view.cameraZ));
             float[] vertices = section.vertices;
-            for (int vertex = 0; vertex + 20 < vertices.length; vertex += 21) {
+            for (int vertex = 0; vertex + 26 < vertices.length; vertex += 27) {
                 if (frame.size() >= MAX_FLOATS - 21) break;
                 int start = frame.size();
                 boolean valid = true;
                 for (int corner = 0; corner < 3; corner++) {
-                    int offset = vertex + corner * 7;
+                    int offset = vertex + corner * 9;
                     mvp.transform(vertices[offset], vertices[offset + 1],
                         vertices[offset + 2], 1.0f, clip);
                     float w = clip.w;
@@ -103,12 +103,14 @@ public final class ChunkMeshBridge {
                     frame.add(vertices[offset + 4]);
                     frame.add(vertices[offset + 5]);
                     frame.add(vertices[offset + 6]);
+                    frame.add(vertices[offset + 7]);
+                    frame.add(vertices[offset + 8]);
                 }
                 if (!valid) frame.truncate(start);
             }
         }
 
-        if (frame.size() >= 21) {
+        if (frame.size() >= 27) {
             try {
                 NativeBridge.drawChunkMesh(frame.toArray());
             } catch (LinkageError | RuntimeException error) {
@@ -123,11 +125,13 @@ public final class ChunkMeshBridge {
             MeshData.DrawState draw = mesh.drawState();
             VertexFormat format = draw.format();
             if (!format.contains(VertexFormatElement.POSITION)
-                || !format.contains(VertexFormatElement.COLOR)) return;
+                || !format.contains(VertexFormatElement.COLOR)
+                || !format.contains(VertexFormatElement.UV0)) return;
 
             int stride = format.getVertexSize();
             int positionOffset = format.getOffset(VertexFormatElement.POSITION);
             int colorOffset = format.getOffset(VertexFormatElement.COLOR);
+            int uvOffset = format.getOffset(VertexFormatElement.UV0);
             ByteBuffer data = mesh.vertexBuffer().duplicate().order(ByteOrder.nativeOrder());
             int count = draw.vertexCount();
             if (stride <= 0 || count <= 0 || (long) stride * count > data.limit()) return;
@@ -155,8 +159,11 @@ public final class ChunkMeshBridge {
                     float green = (data.get(color + 1) & 255) / 255.0f;
                     float blue = (data.get(color + 2) & 255) / 255.0f;
                     float alpha = (data.get(color + 3) & 255) / 255.0f;
+                    float u = data.getFloat(at + uvOffset);
+                    float v = data.getFloat(at + uvOffset + 4);
                     output.add(px); output.add(py); output.add(pz);
                     output.add(red); output.add(green); output.add(blue); output.add(alpha);
+                    output.add(u); output.add(v);
                 }
             }
         } catch (RuntimeException ignored) {
@@ -171,11 +178,11 @@ public final class ChunkMeshBridge {
     private static final class FloatBuilder {
         private float[] values;
         private int size;
-        FloatBuilder(int initial) { values = new float[Math.max(21, initial)]; }
+        FloatBuilder(int initial) { values = new float[Math.max(27, initial)]; }
         int size() { return size; }
         void add(float value) {
             if (size == values.length) {
-                int next = Math.min(MAX_FLOATS, Math.max(values.length + 21, values.length * 2));
+                int next = Math.min(MAX_FLOATS, Math.max(values.length + 27, values.length * 2));
                 if (next <= values.length) return;
                 values = java.util.Arrays.copyOf(values, next);
             }
