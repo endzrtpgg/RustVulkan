@@ -55,7 +55,7 @@ pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_drawChunkMesh(
 ) {
     let Ok(len) = env.get_array_length(&vertices) else { return; };
     let len = len as usize;
-    if len == 0 || len % 21 != 0 || len > 7_000_000 { return; }
+    if len == 0 || len % 27 != 0 || len > 9_000_000 { return; }
     let mut data = vec![0.0f32; len];
     if env.get_float_array_region(&vertices, 0, &mut data).is_ok() {
         let _ = mesh::draw(&data);
