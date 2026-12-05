@@ -42,7 +42,7 @@ pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_drawColoredMes
         if len>7_000_000 { return Err("Mesh zu groß (Limit: 1 Million Vertices)".into()); }
         let mut data=vec![0.0f32;len];
         env.get_float_array_region(&vertices,0,&mut data).map_err(|e|e.to_string())?;
-        mesh::draw(&data)?;
+        mesh::draw(&data, false)?;
         Ok(format!("Rust GLES: {} Dreiecke gerendert",len/21))
     })();
     to_java_string(env,result.unwrap_or_else(|e|format!("Rust GLES Mesh-Fehler: {e}")))
@@ -59,14 +59,14 @@ pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_setTextureIds(
 /// Fast JNI entry used once per frame for the combined visible chunk mesh.
 #[no_mangle]
 pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_drawChunkMesh(
-    mut env: JNIEnv, _class: JClass, vertices: JFloatArray
+    mut env: JNIEnv, _class: JClass, vertices: JFloatArray, transparent: jboolean
 ) {
     let Ok(len) = env.get_array_length(&vertices) else { return; };
     let len = len as usize;
     if len == 0 || len % 33 != 0 || len > 11_000_000 { return; }
     let mut data = vec![0.0f32; len];
     if env.get_float_array_region(&vertices, 0, &mut data).is_ok() {
-        let _ = mesh::draw(&data);
+        let _ = mesh::draw(&data, transparent != JNI_FALSE);
     }
 }
 
