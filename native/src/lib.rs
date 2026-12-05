@@ -1,4 +1,5 @@
 mod renderer;
+mod gles;
 
 use jni::objects::JClass;
 use jni::sys::{jboolean, jint, jlong, jstring, JNI_FALSE, JNI_TRUE};
@@ -29,6 +30,16 @@ fn update_config(update: impl FnOnce(&mut RendererConfig)) {
         update(&mut config);
         renderer.set_config(config);
     });
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_endzrtpgg_rustvulkan_NativeBridge_glesInfo(
+    env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    let status = gles::context_info()
+        .unwrap_or_else(|| "Kein aktiver OpenGL-ES-Kontext auf diesem Thread".to_string());
+    to_java_string(env, status)
 }
 
 #[no_mangle]
