@@ -35,7 +35,7 @@ public final class RustVulkanSettingsScreen extends Screen {
             button -> { RustVulkanConfig.toggleVsync(); refreshLabels(); })
             .bounds(center - 110, 150, 220, 20).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("Rust-Core jetzt prüfen"), button -> checkNativeCore())
+        this.addRenderableWidget(Button.builder(Component.literal("Rust / JNI-Test ausführen"), button -> checkNativeCore())
             .bounds(center - 110, 185, 220, 20).build());
         this.addRenderableWidget(Button.builder(autoCheckLabel(), button -> {
             RustVulkanConfig.setCheckNativeCoreOnOpen(!RustVulkanConfig.checkNativeCoreOnOpen());
@@ -75,8 +75,10 @@ public final class RustVulkanSettingsScreen extends Screen {
     private void checkNativeCore() {
         try {
             if (NativeBridge.isAvailable()) {
+                long frameCount = NativeBridge.beginFrame();
                 nativeStatus = NativeBridge.probe() + " | "
-                    + RustVulkanConfig.verifyNativeSettings();
+                    + RustVulkanConfig.verifyNativeSettings()
+                    + " | JNI-Aufrufe: " + frameCount + " (kein GPU-Frame)";
             } else {
                 nativeStatus = "Native Rust-Bibliothek nicht geladen";
             }
