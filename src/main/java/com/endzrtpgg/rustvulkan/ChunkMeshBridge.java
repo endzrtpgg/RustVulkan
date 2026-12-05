@@ -167,42 +167,69 @@ public final class ChunkMeshBridge {
             if (stride <= 0 || count <= 0 || (long) stride * count > data.limit()) return;
 
             VertexFormat.Mode mode = draw.mode();
-            int[] order;
             if (mode == VertexFormat.Mode.QUADS) {
-                order = new int[] {0, 1, 2, 0, 2, 3};
+                ByteBuffer indices = mesh.indexBuffer();
+                if (indices != null) {
+                    indices = indices.duplicate().order(ByteOrder.nativeOrder());
+                    int bytes = draw.indexType().bytes;
+                    int indexCount = Math.min(draw.indexCount(), indices.remaining() / bytes);
+                    for (int i = 0; i + 2 < indexCount; i += 3) {
+                        appendVertex(output, data, stride, positionOffset, colorOffset, uvOffset, lightOffset,
+                            readIndex(indices, i, draw.indexType()));
+                        appendVertex(output, data, stride, positionOffset, colorOffset, uvOffset, lightOffset,
+                            readIndex(indices, i + 1, draw.indexType()));
+                        appendVertex(output, data, stride, positionOffset, colorOffset, uvOffset, lightOffset,
+                            readIndex(indices, i + 2, draw.indexType()));
+                    }
+                } else {
+                    int[] order = {0, 1, 2, 0, 2, 3};
+                    for (int base = 0; base + 3 < count; base += 4) {
+                        for (int index : order) {
+                            appendVertex(output, data, stride, positionOffset, colorOffset, uvOffset,
+                                lightOffset, base + index);
+                        }
+                    }
+                }
             } else if (mode == VertexFormat.Mode.TRIANGLES) {
-                order = new int[] {0, 1, 2};
-            } else {
-                return;
-            }
-
-            int groupSize = mode == VertexFormat.Mode.QUADS ? 4 : 3;
-            for (int base = 0; base + groupSize <= count; base += groupSize) {
-                for (int index : order) {
-                    int vertex = base + index;
-                    int at = vertex * stride;
-                    float px = data.getFloat(at + positionOffset);
-                    float py = data.getFloat(at + positionOffset + 4);
-                    float pz = data.getFloat(at + positionOffset + 8);
-                    int color = at + colorOffset;
-                    float red = (data.get(color) & 255) / 255.0f;
-                    float green = (data.get(color + 1) & 255) / 255.0f;
-                    float blue = (data.get(color + 2) & 255) / 255.0f;
-                    float alpha = (data.get(color + 3) & 255) / 255.0f;
-                    float lightBlock = (Short.toUnsignedInt(data.getShort(at + lightOffset)) + 8.0f) / 256.0f;
-                    float lightSky = (Short.toUnsignedInt(data.getShort(at + lightOffset + 2)) + 8.0f) / 256.0f;
-                    float u = data.getFloat(at + uvOffset);
-                    float v = data.getFloat(at + uvOffset + 4);
-                    output.add(px); output.add(py); output.add(pz);
-                    output.add(red); output.add(green); output.add(blue); output.add(alpha);
-                    output.add(u); output.add(v);
-                    output.add(Math.min(1.0f, lightBlock));
-                    output.add(Math.min(1.0f, lightSky));
+                for (int vertex = 0; vertex + 2 < count; vertex += 3) {
+                    appendVertex(output, data, stride, positionOffset, colorOffset, uvOffset, lightOffset, vertex);
+                    appendVertex(output, data, stride, positionOffset, colorOffset, uvOffset, lightOffset, vertex + 1);
+                    appendVertex(output, data, stride, positionOffset, colorOffset, uvOffset, lightOffset, vertex + 2);
                 }
             }
         } catch (RuntimeException ignored) {
             // A malformed or unexpected vanilla vertex format is skipped safely.
         }
+    }
+
+    private static int readIndex(ByteBuffer indices, int index, VertexFormat.IndexType type) {
+        return type == VertexFormat.IndexType.SHORT
+            ? Short.toUnsignedInt(indices.getShort(index * 2))
+            : indices.getInt(index * 4);
+    }
+
+    private static void appendVertex(FloatBuilder output, ByteBuffer data, int stride,
+                                     int positionOffset, int colorOffset, int uvOffset,
+                                     int lightOffset, int vertex) {
+        int at = vertex * stride;
+        if (at < 0 || at + stride > data.limit()) return;
+        float px = data.getFloat(at + positionOffset);
+        float py = data.getFloat(at + positionOffset + 4);
+        float pz = data.getFloat(at + positionOffset + 8);
+        int color = at + colorOffset;
+        float red = (data.get(color) & 255) / 255.0f;
+        float green = (data.get(color + 1) & 255) / 255.0f;
+        float blue = (data.get(color + 2) & 255) / 255.0f;
+        float alpha = (data.get(color + 3) & 255) / 255.0f;
+        float lightBlock = (Short.toUnsignedInt(data.getShort(at + lightOffset)) + 8.0f) / 256.0f;
+        float lightSky = (Short.toUnsignedInt(data.getShort(at + lightOffset + 2)) + 8.0f) / 256.0f;
+        float u = data.getFloat(at + uvOffset);
+        float v = data.getFloat(at + uvOffset + 4);
+        output.add(px); output.add(py); output.add(pz);
+        output.add(red); output.add(green); output.add(blue); output.add(alpha);
+        output.add(u); output.add(v);
+        output.add(Math.min(1.0f, lightBlock));
+        output.add(Math.min(1.0f, lightSky));
     }
 
     private record SectionMesh(int x, int y, int z, float[] opaqueVertices,
