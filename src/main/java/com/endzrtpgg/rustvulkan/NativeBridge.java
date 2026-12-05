@@ -24,8 +24,16 @@ public final class NativeBridge {
     public static native String probe();
 
     public static native int renderDistance();
-
     public static native void setRenderDistance(int distance);
+
+    public static native int entityDistancePercent();
+    public static native void setEntityDistancePercent(int percent);
+
+    public static native int targetFps();
+    public static native void setTargetFps(int fps);
+
+    public static native boolean vsync();
+    public static native void setVsync(boolean enabled);
 
     public static native long beginFrame();
 }
