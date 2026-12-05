@@ -85,6 +85,20 @@ public final class RustVulkanConfig {
         }
     }
 
+    public static String verifyNativeSettings() {
+        if (!NativeBridge.isAvailable()) return "Native Rust-Bibliothek nicht geladen";
+        try {
+            boolean matches = NativeBridge.renderDistance() == renderDistance
+                && NativeBridge.entityDistancePercent() == entityDistancePercent
+                && NativeBridge.targetFps() == targetFps
+                && NativeBridge.vsync() == vsync;
+            return matches ? "JNI-Einstellungen stimmen mit Java überein"
+                : "JNI-Abgleich fehlgeschlagen: Werte weichen ab";
+        } catch (LinkageError | RuntimeException error) {
+            return "JNI-Abgleich fehlgeschlagen: " + error.getClass().getSimpleName();
+        }
+    }
+
     private static void save() {
         Properties properties = new Properties();
         properties.setProperty("checkNativeCoreOnOpen", Boolean.toString(checkNativeCoreOnOpen));
