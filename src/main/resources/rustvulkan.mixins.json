@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "com.endzrtpgg.rustvulkan.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [],
+  "client": [
+    "MinecraftScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
